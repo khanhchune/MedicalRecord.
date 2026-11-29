@@ -4,10 +4,10 @@
 // =========================================================================
 
 // 1. Dán Project URL (VD: "https://abcdefghijklm.supabase.co")
-var SUPABASE_URL = "DAN_SUPABASE_URL_CUA_BAN_VAO_DAY";
+var SUPABASE_URL = "https://xvfcvyzhygijtqotomsd.supabase.co/rest/v1/";
 
 // 2. Dán Anon / Public Key (khóa công khai dùng an toàn cho trình duyệt)
-var SUPABASE_ANON_KEY = "DAN_SUPABASE_ANON_KEY_CUA_BAN_VAO_DAY";
+var SUPABASE_ANON_KEY = "sb_publishable_bpRZ88WCbMqVtZu5mrpklA_og2l1cip";
 
 // Khởi tạo Supabase Client toàn cục (window.supabaseClient)
 (function initSupabaseClient() {
