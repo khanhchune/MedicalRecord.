@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="HỆ THỐNG BỆNH ÁN" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>Chi tiết Bệnh án — HỆ THỐNG BỆNH ÁN</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Supabase JS v2 CDN (chạy trực tiếp không cần Node.js/npm) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
+
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileDrawerBackdrop" class="no-print fixed inset-0 z-40 hidden bg-slate-900/40 backdrop-blur-xs lg:hidden" onclick="closeMobileDrawer()"></div>
+
+  <!-- Left Sidebar (Desktop collapsible + Mobile/iPad slide-over) -->
+  <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 ease-out lg:translate-x-0">
+    <!-- Brand -->
+    <div class="flex h-16 items-center justify-between border-b border-slate-100 px-4">
+      <button type="button" onclick="navigate('dashboard')" class="flex min-w-0 items-center gap-2.5 text-left focus:outline-none">
+        <img src="./logo.jpg" alt="Logo HỆ THỐNG BỆNH ÁN" class="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-cover shadow-xs" />
+        <div class="min-w-0">
+          <div class="truncate text-sm font-extrabold leading-tight tracking-tight text-sky-900">HỆ THỐNG BỆNH ÁN</div>
+          <div class="text-[11px] font-medium text-slate-500">Sổ tay lâm sàng</div>
+        </div>
+      </button>
+      <div class="flex items-center gap-1">
+        <button type="button" onclick="toggleDesktopSidebar()" class="hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex" title="Ẩn thanh điều hướng (Ctrl + B)" aria-label="Ẩn thanh điều hướng">
+          <i data-lucide="panel-left-close" class="h-4 w-4"></i>
+        </button>
+        <button type="button" onclick="closeMobileDrawer()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden" aria-label="Đóng menu">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary CTA -->
+    <div class="p-4 pb-2">
+      <button type="button" onclick="openNewRecordPicker()" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 active:scale-[0.99]">
+        <i data-lucide="plus" class="h-4 w-4"></i>
+        <span>Nhập BA mới</span>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Điều hướng chính">
+      <button type="button" data-nav="dashboard" onclick="navigate('dashboard')" class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition">
+        <span class="flex items-center gap-3"><i data-lucide="layout-dashboard" class="h-4 w-4"></i>Trang chính</span>
+      </button>
+      <button type="button" data-nav="cases" onclick="navigate('cases')" class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition">
+        <span class="flex items-center gap-3"><i data-lucide="clipboard-list" class="h-4 w-4"></i>Bệnh án</span>
+        <span id="sidebarCaseCount" class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">0</span>
+      </button>
+      <button type="button" data-nav="notes" onclick="navigate('notes')" class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition">
+        <span class="flex items-center gap-3"><i data-lucide="notebook-pen" class="h-4 w-4"></i>Ghi chú LS</span>
+        <span id="sidebarNoteCount" class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">0</span>
+      </button>
+
+      <div class="my-3 border-t border-slate-100"></div>
+
+      <button type="button" data-nav="scores" onclick="navigate('scores')" class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition">
+        <span class="flex items-center gap-3"><i data-lucide="calculator" class="h-4 w-4"></i>Thang điểm</span>
+      </button>
+      <button type="button" data-nav="library" onclick="navigate('library')" class="nav-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition">
+        <span class="flex items-center gap-3"><i data-lucide="book-open" class="h-4 w-4"></i>Thư viện</span>
+      </button>
+    </nav>
+
+    <!-- Footer Account, Sync Status & Backup -->
+    <div class="space-y-2 border-t border-slate-100 p-3">
+      <!-- Cloud Account & Sync Status -->
+      <div id="sidebarAuthBox" class="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <span id="syncStatusDot" class="h-2 w-2 shrink-0 rounded-full bg-slate-400"></span>
+            <span id="syncStatusText" class="truncate text-[11px] font-semibold text-slate-600">Ngoại tuyến</span>
+          </div>
+          <button type="button" id="syncRetryBtn" onclick="manualTriggerSync()" class="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-sky-300 hover:text-sky-700" title="Đồng bộ ngay">Đồng bộ</button>
+        </div>
+        <div id="sidebarUserEmail" class="mt-1 hidden truncate text-[11px] font-medium text-slate-500"></div>
+        <div class="mt-2 flex items-center gap-1.5">
+          <button type="button" id="sidebarLoginBtn" onclick="openAuthModal()" class="flex-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700">Đăng nhập đồng bộ</button>
+          <button type="button" id="sidebarLogoutBtn" onclick="handleSignOut()" class="hidden flex-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">Đăng xuất</button>
+        </div>
+      </div>
+      <button type="button" onclick="openBackupModal()" class="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">
+        <i data-lucide="hard-drive-download" class="h-4 w-4 shrink-0"></i>
+        <span>Sao lưu / Đồng bộ JSON</span>
+      </button>
+      <div class="flex items-center justify-between px-1 text-[11px] text-slate-400">
+        <span>Lưu cục bộ • Offline</span>
+        <span>v3.0</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div id="appShell" class="flex min-h-screen flex-col transition-[padding] duration-200 ease-out lg:pl-64">
+    <!-- Top Bar -->
+    <header id="topHeader" class="no-print safe-px sticky top-0 z-30 flex h-14 w-full max-w-full items-center gap-1.5 overflow-hidden border-b border-slate-200 bg-white/95 backdrop-blur sm:h-16 sm:gap-3 lg:px-6">
+      <button type="button" onclick="openMobileDrawer()" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 sm:h-10 sm:w-10 lg:hidden" aria-label="Mở menu">
+        <i data-lucide="menu" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+      </button>
+      <button type="button" id="desktopSidebarToggleBtn" onclick="toggleDesktopSidebar()" class="hidden h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 lg:inline-flex" title="Ẩn/Hiện thanh điều hướng (Ctrl + B)" aria-label="Ẩn/Hiện thanh điều hướng">
+        <i data-lucide="panel-left" class="h-4 w-4"></i>
+        <span id="desktopSidebarToggleLabel" class="hidden">Menu</span>
+      </button>
+      <button type="button" id="headerCompactBrand" onclick="navigate('dashboard')" class="flex shrink-0 items-center gap-2 lg:hidden" aria-label="HỆ THỐNG BỆNH ÁN">
+        <img src="./logo.jpg" alt="Logo HỆ THỐNG BỆNH ÁN" class="h-8 w-8 rounded-lg border border-slate-200 bg-white object-cover sm:h-9 sm:w-9" />
+      </button>
+
+      <!-- Global Search Trigger (Ctrl + K — min-w-0 ensures zero overflow on 360px phones!) -->
+      <button type="button" onclick="openSearchModal()" class="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs text-slate-500 transition hover:border-sky-300 hover:bg-white focus:border-sky-400 focus:outline-none sm:px-3.5 sm:text-sm">
+        <span class="flex min-w-0 flex-1 items-center gap-2">
+          <i data-lucide="search" class="h-4 w-4 shrink-0 text-slate-400"></i>
+          <span class="truncate sm:hidden">Tìm nhanh...</span>
+          <span class="hidden truncate sm:inline">Tìm nhanh Bệnh án, Bệnh viện, Chuyên khoa lẻ, Thang điểm...</span>
+        </span>
+        <kbd class="hidden shrink-0 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 sm:inline-block">Ctrl + K</kbd>
+      </button>
+
+      <!-- Light / Dark Theme Toggle -->
+      <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 sm:h-10 sm:w-10" title="Chuyển giao diện Sáng / Tối" aria-label="Chuyển giao diện Sáng / Tối">
+        <i id="themeToggleIcon" data-lucide="moon" class="h-4 w-4"></i>
+      </button>
+
+      <!-- Current Rotation Badge -->
+      <button type="button" onclick="openRotationModal()" class="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100 sm:h-10 sm:gap-1.5 sm:px-3 sm:text-sm" title="Đổi đợt thực tập">
+        <i data-lucide="hospital" class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4"></i>
+        <span id="headerRotationBadge" class="max-w-[74px] truncate sm:max-w-none">Đợt: Nội</span>
+      </button>
+    </header>
+
+    <!-- Main View Container -->
+    <main id="mainContent" class="safe-px mx-auto w-full max-w-[1480px] flex-1 pt-4 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] sm:pt-5 lg:px-6 lg:pt-6 lg:pb-28"></main>
+  </div>
+
+  <!-- Floating Bulk Action Bar -->
+  <div id="bulkBar" class="no-print fixed bottom-20 left-1/2 z-40 hidden w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-2xl lg:bottom-6">
+    <div class="flex items-center gap-2.5 text-sm font-semibold">
+      <span id="bulkCountBadge" class="flex h-6 min-w-[24px] items-center justify-center rounded-lg bg-sky-500 px-1.5 text-xs font-bold text-white">0</span>
+      <span>bệnh án đã chọn</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" onclick="openMoveModal(Array.from(selectedCaseIds), 'folder')" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500">
+        <i data-lucide="folder-input" class="h-3.5 w-3.5"></i>Chuyển tệp
+      </button>
+      <button type="button" onclick="openMoveModal(Array.from(selectedCaseIds), 'specialty')" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600">
+        <i data-lucide="arrow-left-right" class="h-3.5 w-3.5"></i>Đổi khoa
+      </button>
+      <button type="button" onclick="bulkTrashSelected()" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500">
+        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Thùng rác
+      </button>
+      <button type="button" onclick="clearCaseSelection()" class="rounded-lg px-2 py-1.5 text-xs font-medium text-slate-300 hover:text-white">Bỏ chọn</button>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav id="mobileBottomNav" class="no-print safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden" aria-label="Điều hướng di động">
+    <div class="grid grid-cols-5">
+      <button type="button" data-mnav="dashboard" onclick="navigate('dashboard')" class="mnav-item flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium">
+        <i data-lucide="layout-dashboard" class="h-5 w-5"></i><span>Trang chính</span>
+      </button>
+      <button type="button" data-mnav="cases" onclick="navigate('cases')" class="mnav-item flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium">
+        <i data-lucide="clipboard-list" class="h-5 w-5"></i><span>Bệnh án</span>
+      </button>
+      <button type="button" data-mnav="notes" onclick="navigate('notes')" class="mnav-item flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium">
+        <i data-lucide="notebook-pen" class="h-5 w-5"></i><span>Ghi chú</span>
+      </button>
+      <button type="button" data-mnav="scores" onclick="navigate('scores')" class="mnav-item flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium">
+        <i data-lucide="calculator" class="h-5 w-5"></i><span>Thang điểm</span>
+      </button>
+      <button type="button" data-mnav="library" onclick="navigate('library')" class="mnav-item flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium">
+        <i data-lucide="book-open" class="h-5 w-5"></i><span>Thư viện</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- SLIDE-OVER DRAWER: Record Private Notes (~1/2 viewport width, smooth pull-out animation) -->
+  <div id="recordNotesBackdrop" class="no-print fixed inset-0 z-[55] hidden bg-slate-900/25 opacity-0 backdrop-blur-[1px] transition-opacity duration-300 ease-out" onclick="closeRecordNotesDrawer()"></div>
+  <aside id="recordNotesDrawer" class="no-print safe-pb fixed inset-y-0 right-0 z-[58] flex w-[92vw] translate-x-full flex-col border-l border-amber-200 bg-white shadow-2xl transition-transform duration-300 ease-out sm:w-[68vw] md:w-[58vw] lg:w-1/2 max-w-2xl" aria-label="Ghi chú riêng của bệnh án">
+    <div class="flex items-center justify-between border-b border-amber-100 bg-amber-50/70 px-5 py-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-base">📝</span>
+          <h2 class="truncate text-sm font-extrabold text-amber-950">Ghi chú riêng của bệnh án</h2>
+        </div>
+        <p id="recordNotesDrawerSub" class="mt-0.5 truncate text-xs text-amber-800/80">Tự động loại bỏ khi xuất bản in A4</p>
+      </div>
+      <button type="button" onclick="closeRecordNotesDrawer()" class="rounded-xl border border-amber-200 bg-white p-1.5 text-amber-800 hover:bg-amber-100" aria-label="Đóng ghi chú">
+        <i data-lucide="x" class="h-4 w-4"></i>
+      </button>
+    </div>
+    <div class="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+      <textarea id="recordNotesDrawerTextarea" oninput="updateActiveRecordNotesFromDrawer(this.value)" placeholder="• Câu hỏi vấn đáp dự kiến...
+• Lỗi cần sửa sau giao ban...
+• Việc cần theo dõi ngày mai..." class="min-h-[320px] flex-1 w-full resize-none rounded-xl border border-slate-200 bg-slate-50/40 p-4 text-sm leading-relaxed text-slate-800 focus:border-amber-400 focus:bg-white focus:outline-none"></textarea>
+    </div>
+    <div class="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
+      <span>Tự động lưu theo thời gian thực</span>
+      <button type="button" onclick="closeRecordNotesDrawer()" class="rounded-xl bg-amber-600 px-4 py-1.5 font-semibold text-white hover:bg-amber-700">Xong</button>
+    </div>
+  </aside>
+
+  <!-- Right-Edge Notebook Divider Tabs (appear smoothly when Record Top Toolbar scrolls out of view) -->
+  <div id="recordEdgeTabs" class="no-print fixed right-0 top-24 z-[44] flex translate-x-full flex-col gap-2 sm:top-28 transition-transform duration-300 ease-out pointer-events-none" aria-label="Chuyển nhanh Biện luận, CLS và Ghi chú">
+    <button type="button" id="edgeTabReasoning" onclick="setRecordSubView(recordSubView==='reasoning'?'main':'reasoning')" class="flex h-11 w-11 items-center justify-center rounded-l-2xl border border-r-0 border-violet-200 bg-violet-50/95 text-violet-700 shadow-md backdrop-blur-sm transition hover:w-12 hover:bg-violet-100" title="Biện luận" aria-label="Biện luận">
+      <i data-lucide="brain" class="h-5 w-5"></i>
+    </button>
+    <button type="button" id="edgeTabCls" onclick="setRecordSubView(recordSubView==='cls'?'main':'cls')" class="relative flex h-11 w-11 items-center justify-center rounded-l-2xl border border-r-0 border-sky-200 bg-sky-50/95 text-sky-700 shadow-md backdrop-blur-sm transition hover:w-12 hover:bg-sky-100" title="Cận lâm sàng" aria-label="Cận lâm sàng">
+      <i data-lucide="microscope" class="h-5 w-5"></i>
+      <span id="edgeTabClsBadge" class="hidden absolute left-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-sky-600 px-1 text-[9px] font-bold text-white">0</span>
+    </button>
+    <button type="button" id="edgeTabNotes" onclick="toggleRecordNotesDrawer()" class="flex h-11 w-11 items-center justify-center rounded-l-2xl border border-r-0 border-amber-200 bg-amber-50/95 text-amber-700 shadow-md backdrop-blur-sm transition hover:w-12 hover:bg-amber-100" title="Ghi chú riêng" aria-label="Ghi chú riêng">
+      <i data-lucide="sticky-note" class="h-5 w-5"></i>
+    </button>
+  </div>
+
+  <!-- Floating Circular Edit FAB (Google Docs style — auto-hides on scroll down, pops up on scroll up) -->
+  <button type="button" id="recordEditFab" onclick="toggleRecordEditModeFromFab()" class="no-print fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-5 z-40 hidden h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xl transition-all duration-250 ease-out hover:scale-105 active:scale-95 lg:bottom-8 lg:right-8" title="Chuyển nhanh chế độ Sửa / Đọc" aria-label="Chỉnh sửa bệnh án">
+    <i data-lucide="pencil" class="h-5 w-5"></i>
+  </button>
+
+  <!-- LAYER 1: Bubble Menu (Hidden on Phone <640px to avoid iOS/Android Copy/Paste collision) -->
+  <div id="floatingFormatBar" class="no-print fixed z-[75] hidden items-center gap-0.5 rounded-full border border-slate-700/90 bg-slate-900/95 px-2.5 py-1 text-white shadow-2xl backdrop-blur-md transition-opacity duration-150">
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('bold');" class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold hover:bg-slate-700" title="In đậm • Ctrl+B">B</button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('italic');" class="flex h-7 w-7 items-center justify-center rounded-full text-xs italic font-semibold hover:bg-slate-700" title="In nghiêng • Ctrl+I">I</button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('underline');" class="flex h-7 w-7 items-center justify-center rounded-full text-xs underline font-semibold hover:bg-slate-700" title="Gạch chân • Ctrl+U">U</button>
+    <span class="mx-1 h-4 w-px bg-slate-700"></span>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertBullet');" class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold hover:bg-slate-700" title="Gạch đầu dòng">•</button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertNumbered');" class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold hover:bg-slate-700" title="Đánh số">1.</button>
+    <span class="mx-1 h-4 w-px bg-slate-700"></span>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#b91c1c');" class="flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-700" title="Đỏ trầm (Bất thường / Tăng)"><span class="h-3.5 w-3.5 rounded-full bg-red-600 ring-1 ring-white/40"></span></button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#1d4ed8');" class="flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-700" title="Xanh lam (Giảm / Âm tính có giá trị)"><span class="h-3.5 w-3.5 rounded-full bg-blue-500 ring-1 ring-white/40"></span></button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('hiliteColor', '#fef08a');" class="flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-700" title="Vàng nhạt (Tô sáng ôn tập)"><span class="h-3.5 w-3.5 rounded-full bg-yellow-300 ring-1 ring-white/40"></span></button>
+    <span class="mx-1 h-4 w-px bg-slate-700"></span>
+    <button type="button" onmousedown="event.preventDefault(); saveSelectionAsPearl();" class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/30" title="Lưu đoạn bôi đen vào Ghi chú riêng">⚡ Pearl</button>
+  </div>
+
+  <!-- LAYER 2: True Fixed Floating Pill Dock (crisp Lucide icons, zero emoji distortion, zero overlap on iPad/Desktop) -->
+  <div id="unifiedFormatDock" class="no-print fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-[46] hidden max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md transition-all duration-200 sm:flex lg:bottom-6 lg:max-w-[calc(100vw-10rem)]">
+    <div class="flex shrink-0 items-center gap-0.5">
+      <button type="button" id="fmtBtnBold" onmousedown="event.preventDefault(); applyRichFormat('bold');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent text-xs font-extrabold text-slate-700 transition hover:bg-slate-100" title="In đậm • Ctrl+B">B</button>
+      <button type="button" id="fmtBtnItalic" onmousedown="event.preventDefault(); applyRichFormat('italic');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent text-xs italic font-semibold text-slate-700 transition hover:bg-slate-100" title="In nghiêng • Ctrl+I">I</button>
+      <button type="button" id="fmtBtnUnderline" onmousedown="event.preventDefault(); applyRichFormat('underline');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent text-xs underline font-semibold text-slate-700 transition hover:bg-slate-100" title="Gạch chân • Ctrl+U">U</button>
+
+      <span class="mx-1 h-4 w-px shrink-0 bg-slate-200"></span>
+
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertBullet');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100" title="Danh sách gạch đầu dòng"><i data-lucide="list" class="h-4 w-4"></i></button>
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertNumbered');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100" title="Danh sách đánh số"><i data-lucide="list-ordered" class="h-4 w-4"></i></button>
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertTable');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-100" title="Chèn bảng gọn (/bang)"><i data-lucide="table-2" class="h-4 w-4"></i></button>
+
+      <span class="mx-1 h-4 w-px shrink-0 bg-slate-200"></span>
+
+      <!-- Medical Symbols Popover -->
+      <div class="relative shrink-0">
+        <button type="button" onmousedown="event.preventDefault(); toggleFmtPopover('symbols');" class="inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100" title="Ký hiệu &amp; đơn vị y khoa">Ω<i data-lucide="chevron-up" class="h-3 w-3 text-slate-400"></i></button>
+        <div id="fmtPopSymbols" class="absolute bottom-11 left-0 z-50 hidden w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+          <div class="mb-1.5 px-1 text-[10px] font-bold uppercase text-slate-400">Ký hiệu y khoa 1 chạm</div>
+          <div id="fmtPopSymbolsGrid" class="grid grid-cols-5 gap-1"></div>
+        </div>
+      </div>
+
+      <!-- 3 Semantic Medical Colors Popover -->
+      <div class="relative shrink-0">
+        <button type="button" onmousedown="event.preventDefault(); toggleFmtPopover('colors');" class="inline-flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100" title="3 màu ngữ nghĩa y khoa">A<i data-lucide="chevron-up" class="h-3 w-3 text-slate-400"></i></button>
+        <div id="fmtPopColors" class="absolute bottom-11 left-0 z-50 hidden w-60 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+          <div class="px-1 text-[10px] font-bold uppercase text-slate-400">Màu ngữ nghĩa y khoa</div>
+          <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#b91c1c');" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-50"><span class="h-3.5 w-3.5 rounded-full bg-red-700"></span><span class="font-semibold text-red-700">Đỏ trầm</span><span class="ml-auto text-[10px] text-slate-400">Bất thường / Tăng</span></button>
+          <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#1d4ed8');" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-50"><span class="h-3.5 w-3.5 rounded-full bg-blue-700"></span><span class="font-semibold text-blue-700">Xanh lam</span><span class="ml-auto text-[10px] text-slate-400">Giảm / Âm tính</span></button>
+          <button type="button" onmousedown="event.preventDefault(); applyRichFormat('hiliteColor', '#fef08a');" class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-slate-50"><span class="h-3.5 w-3.5 rounded-full border border-yellow-400 bg-yellow-300"></span><span class="font-semibold text-slate-800">Vàng nhạt</span><span class="ml-auto text-[10px] text-slate-400">Tô sáng ôn tập</span></button>
+          <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#0f172a'); applyRichFormat('hiliteColor', 'transparent');" class="flex w-full items-center gap-2 rounded-lg border-t border-slate-100 px-2 py-1.5 text-left text-xs text-slate-500 hover:bg-slate-50">✕ Xóa màu &amp; nền</button>
+        </div>
+      </div>
+
+      <span class="mx-1 h-4 w-px shrink-0 bg-slate-200"></span>
+
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('removeFormat');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100" title="Tẩy định dạng"><i data-lucide="remove-formatting" class="h-4 w-4"></i></button>
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('undo');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100" title="Hoàn tác • Ctrl+Z"><i data-lucide="undo-2" class="h-4 w-4"></i></button>
+      <button type="button" onmousedown="event.preventDefault(); applyRichFormat('redo');" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100" title="Làm lại • Ctrl+Y"><i data-lucide="redo-2" class="h-4 w-4"></i></button>
+    </div>
+
+    <span class="h-4 w-px shrink-0 bg-slate-200"></span>
+
+    <!-- Contextual Right Slot (always single-line, truncated cleanly) -->
+    <div id="contextualDockSlot" class="flex shrink-0 items-center">
+      <button type="button" onmousedown="event.preventDefault(); openSlashMenuWithQuery('');" class="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600 transition hover:border-sky-300 hover:text-sky-700">/ Lệnh nhanh</button>
+    </div>
+  </div>
+
+  <!-- LAYER 3: Dynamic Live-Filtering Slash Command Menu (/bang, /tieude, /cls, /glasgow, /curb65, /news2, /egfr...) -->
+  <div id="slashMenu" class="no-print fixed z-[78] hidden w-80 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-md"></div>
+
+  <!-- MODAL: Gather Symptoms from Organ Exams into Tóm tắt bệnh án -->
+  <div id="gatherSymptomsModal" class="no-print fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeGatherSymptomsModal()">
+    <div class="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+        <h3 class="text-sm font-bold text-slate-900">↙ Gom triệu chứng từ phần Khám vào Tóm tắt</h3>
+        <button type="button" onclick="closeGatherSymptomsModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <div id="gatherSymptomsList" class="max-h-80 space-y-2 overflow-y-auto p-4 text-xs"></div>
+      <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <button type="button" onclick="closeGatherSymptomsModal()" class="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-600">Hủy</button>
+        <button type="button" onclick="commitGatheredSymptoms()" class="rounded-xl bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">Chèn vào Tóm tắt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Keyboard Accessory Bar (44px, Phone <640px only when editing a record) -->
+  <div id="mobileAccessoryBar" class="no-print safe-pb fixed inset-x-0 bottom-0 z-[45] hidden h-11 items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-slate-200 bg-white/95 px-2.5 shadow-lg backdrop-blur-md sm:hidden">
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('insertBullet');" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700">• Ý</button>
+    <button type="button" onmousedown="event.preventDefault(); insertMedicalSymbol('↑');" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">↑</button>
+    <button type="button" onmousedown="event.preventDefault(); insertMedicalSymbol('↓');" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">↓</button>
+    <button type="button" onmousedown="event.preventDefault(); insertMedicalSymbol('→');" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">→</button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('bold');" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-800">B</button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('foreColor', '#b91c1c');" class="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white"><span class="h-3.5 w-3.5 rounded-full bg-red-600"></span></button>
+    <button type="button" onmousedown="event.preventDefault(); applyRichFormat('hiliteColor', '#fef08a');" class="shrink-0 flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white"><span class="h-3.5 w-3.5 rounded-full bg-yellow-300"></span></button>
+    <button type="button" onmousedown="event.preventDefault(); triggerContextualAction();" class="shrink-0 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700">⚡ Mẫu BT</button>
+    <button type="button" onclick="if(document.activeElement) document.activeElement.blur(); recordMode='read'; renderApp();" class="ml-auto shrink-0 rounded-lg bg-sky-600 px-3 py-1 text-xs font-bold text-white">✓ Xong</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print pointer-events-none fixed bottom-20 left-1/2 z-[90] -translate-x-1/2 translate-y-4 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white opacity-0 shadow-lg transition-all duration-200 lg:bottom-6"></div>
+
+  <!-- MODAL: Choose 1 of 6 Medical Record Templates when Creating New Record -->
+  <div id="templatePickerModal" class="no-print fixed inset-0 z-[65] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeNewRecordPicker()">
+    <div class="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Chọn mẫu bệnh án (6 mẫu chuyên biệt)</h2>
+          <p class="text-xs text-slate-500">Mỗi mẫu có cấu trúc tách riêng từng cơ quan và mục Biện luận / CLS độc lập</p>
+        </div>
+        <button type="button" onclick="closeNewRecordPicker()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+        <button type="button" onclick="createNewRecord('NOI')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-sky-700">Nội khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">A. Bệnh án Nội khoa</div>
+          <div class="mt-1 text-xs text-slate-500">Bệnh sử 5 phần • Tiền sử gói-năm • 8 cơ quan khám tách biệt</div>
+        </button>
+        <button type="button" onclick="createNewRecord('NHI')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-emerald-700">Nhi khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">B. Bệnh án Nhi khoa</div>
+          <div class="mt-1 text-xs text-slate-500">Tự tính ngày/tháng tuổi • 5 ô tiền sử • Z-score &amp; tính liều mg/kg</div>
+        </button>
+        <button type="button" onclick="createNewRecord('NGOAI_TIEN_PHAU')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-amber-700">Ngoại khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">C. Ngoại — Tiền phẫu</div>
+          <div class="mt-1 text-xs text-slate-500">Khám từng cơ quan theo lưới 2×2: Nhìn – Sờ – Gõ – Nghe</div>
+        </button>
+        <button type="button" onclick="createNewRecord('NGOAI_HAU_PHAU')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-orange-700">Ngoại khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">D. Ngoại — Hậu phẫu</div>
+          <div class="mt-1 text-xs text-slate-500">Bệnh sử 7 mục • 3 nhóm CLS • Tường trình PT • Vết mổ &amp; ODL</div>
+        </button>
+        <button type="button" onclick="createNewRecord('SAN_TIEN_SAN')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-pink-700">Sản khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">E. Sản — Tiền sản</div>
+          <div class="mt-1 text-xs text-slate-500">Tiền sử PARA (mục 2) • Khám vú, bụng (Leopold), âm đạo</div>
+        </button>
+        <button type="button" onclick="createNewRecord('SAN_HAU_SAN')" class="rounded-xl border border-slate-200 p-4 text-left transition hover:border-sky-400 hover:bg-sky-50/50">
+          <div class="text-xs font-bold uppercase text-rose-700">Sản khoa</div>
+          <div class="mt-0.5 text-sm font-bold text-slate-900">F. Sản — Hậu sản / Hậu phẫu</div>
+          <div class="mt-1 text-xs text-slate-500">Quá trình sinh/mổ &amp; Apgar • 4 ô khám hậu sản &amp; bé sơ sinh</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CLS Builder (Single Source of Truth) -->
+  <div id="clsBuilderModal" class="no-print fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-5" onclick="if(event.target===this) closeClsBuilder()">
+    <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 id="clsBuilderTitle" class="text-base font-bold text-slate-900">+ Thêm Cận lâm sàng (Nhập 1 nơi — Hiện 2 nơi)</h2>
+          <p class="text-xs text-slate-500">Kết luận tóm tắt tự động hiển thị trong thân bệnh án; ảnh &amp; bảng số lưu trong ngăn 🔬 CLS</p>
+        </div>
+        <button type="button" onclick="closeClsBuilder()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <form onsubmit="saveClsBuilderForm(event)" class="flex-1 space-y-4 overflow-y-auto p-5">
+        <input type="hidden" id="clsEditId" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label for="clsModality" class="mb-1 block text-xs font-semibold text-slate-700">1. Loại CLS</label>
+            <select id="clsModality" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">
+              <option value="IMAGING">Hình ảnh học (XQ, CT, SA)</option>
+              <option value="LAB">Xét nghiệm máu / dịch</option>
+              <option value="FUNCTIONAL">Thăm dò chức năng (ECG, NST)</option>
+            </select>
+          </div>
+          <div>
+            <label for="clsGroup" class="mb-1 block text-xs font-semibold text-slate-700">Nhóm theo mẫu BA</label>
+            <select id="clsGroup" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label for="clsTime" class="mb-1 block text-xs font-semibold text-slate-700">Ngày / Giờ làm</label>
+            <input id="clsTime" type="text" placeholder="VD: 08:30 28/11" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label for="clsTitleInput" class="mb-1 block text-xs font-semibold text-slate-700">Tên cận lâm sàng *</label>
+          <input id="clsTitleInput" type="text" required placeholder="VD: X-quang ngực thẳng, CT-scan sọ não, Công thức máu..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+        </div>
+
+        <!-- 2. Image Upload / Paste / Camera -->
+        <div class="rounded-xl border border-dashed border-sky-300 bg-sky-50/40 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-sky-900">2. Ảnh kết quả (Kéo thả, dán Ctrl+V hoặc chụp camera)</span>
+            <div class="flex items-center gap-2">
+              <label class="cursor-pointer rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700">
+                Chọn nhiều ảnh
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleClsImageUpload(event)" />
+              </label>
+              <label class="cursor-pointer rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50 sm:hidden">
+                Chụp ảnh
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleClsImageUpload(event)" />
+              </label>
+            </div>
+          </div>
+          <div id="clsBuilderImages" class="mt-2.5 flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- 3. Optional Lab Table -->
+        <div>
+          <div class="mb-1 flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">3. Bảng chỉ số xét nghiệm chi tiết (Tùy chọn)</label>
+            <button type="button" onclick="addClsLabRow()" class="text-xs font-semibold text-sky-600 hover:text-sky-700">+ Thêm dòng chỉ số</button>
+          </div>
+          <div id="clsBuilderLabRows" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 4. Required Summary Conclusion -->
+        <div>
+          <label for="clsConclusionInput" class="mb-1 block text-xs font-semibold text-slate-700">4. Kết luận tóm tắt (Bắt buộc — 1–2 dòng hiện ra thân Bệnh án) *</label>
+          <textarea id="clsConclusionInput" rows="2" required placeholder="VD: X-quang ngực: Tràn khí màng phổi phải lượng nhiều, gãy cung sau xương sườn 3–7 phải." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" onclick="closeClsBuilder()" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Lưu cận lâm sàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Medical Image Lightbox (Zoom, Rotate, Brightness, Contrast) -->
+  <div id="lightboxModal" class="no-print fixed inset-0 z-[85] hidden flex-col bg-slate-950/95 text-white">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+      <div id="lightboxTitle" class="truncate text-sm font-bold text-slate-100">Xem ảnh cận lâm sàng</div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" onclick="adjustLightbox('zoom', -0.25)" class="rounded-lg bg-slate-800 px-2.5 py-1.5 hover:bg-slate-700">- Thu nhỏ</button>
+        <button type="button" onclick="adjustLightbox('zoom', 0.25)" class="rounded-lg bg-slate-800 px-2.5 py-1.5 hover:bg-slate-700">+ Phóng to</button>
+        <button type="button" onclick="adjustLightbox('rotate', 90)" class="rounded-lg bg-slate-800 px-2.5 py-1.5 hover:bg-slate-700">↻ Xoay 90°</button>
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1">
+          <span>Sáng</span>
+          <input id="lbBright" type="range" min="50" max="200" value="100" oninput="updateLightboxFilter()" class="w-16 accent-sky-500" />
+        </label>
+        <label class="flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1">
+          <span>Tương phản</span>
+          <input id="lbContrast" type="range" min="50" max="250" value="100" oninput="updateLightboxFilter()" class="w-16 accent-sky-500" />
+        </label>
+        <button type="button" onclick="resetLightbox()" class="rounded-lg bg-slate-800 px-2.5 py-1.5 hover:bg-slate-700">Đặt lại</button>
+        <button type="button" onclick="closeLightbox()" class="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold hover:bg-rose-500">Đóng</button>
+      </div>
+    </div>
+    <div class="flex flex-1 items-center justify-center overflow-auto p-6" onclick="if(event.target===this) closeLightbox()">
+      <img id="lightboxImg" src="" alt="Ảnh cận lâm sàng" class="max-h-[80vh] max-w-[90vw] rounded-lg transition-transform duration-150" />
+    </div>
+  </div>
+
+  <!-- MODAL: Command Palette Search (Ctrl + K) -->
+  <div id="searchModal" class="no-print fixed inset-0 z-[60] hidden items-start justify-center bg-slate-900/50 p-4 pt-16 backdrop-blur-xs sm:pt-24" onclick="if(event.target===this) closeSearchModal()">
+    <div class="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+        <i data-lucide="search" class="h-5 w-5 text-sky-600"></i>
+        <input id="globalSearchInput" type="text" placeholder="Tìm không dấu: tên BN, chẩn đoán, chuyên khoa lẻ, bệnh viện, ICD-10..." class="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none" oninput="renderSearchResults()" />
+        <button type="button" onclick="closeSearchModal()" class="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100">ESC</button>
+      </div>
+      <div id="globalSearchResults" class="max-h-96 overflow-y-auto p-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: MoveRecordModal (2 tabs: Chọn Tệp riêng | Đổi Khoa chính) -->
+  <div id="moveModal" class="no-print fixed inset-0 z-[65] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeMoveModal()">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 id="moveModalTitle" class="text-base font-bold text-slate-900">Di chuyển bệnh án</h2>
+          <p id="moveModalSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeMoveModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <div class="flex border-b border-slate-100 px-5 pt-2">
+        <button type="button" id="moveTabFolder" onclick="switchMoveTab('folder')" class="border-b-2 px-3 py-2 text-xs font-bold transition">Chọn Tệp riêng</button>
+        <button type="button" id="moveTabSpecialty" onclick="switchMoveTab('specialty')" class="border-b-2 px-3 py-2 text-xs font-bold transition">Đổi Khoa chính</button>
+      </div>
+      <div id="moveModalBody" class="max-h-96 overflow-y-auto p-5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Custom Folder Create / Rename -->
+  <div id="folderModal" class="no-print fixed inset-0 z-[65] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeFolderModal()">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 id="folderModalTitle" class="text-base font-bold text-slate-900">Tạo tệp lưu trữ riêng</h2>
+        <button type="button" onclick="closeFolderModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <form onsubmit="saveFolderForm(event)" class="space-y-4">
+        <input type="hidden" id="folderEditId" />
+        <div>
+          <label for="folderNameInput" class="mb-1 block text-xs font-semibold text-slate-700">Tên tệp *</label>
+          <input id="folderNameInput" type="text" required placeholder="VD: Bệnh án thi cuối kỳ, Ca hay đi trực..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <div class="mb-1.5 text-xs font-semibold text-slate-700">Chấm màu phân biệt</div>
+          <div id="folderColorPicker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeFolderModal()" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Lưu tệp</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Clinical Note Editor -->
+  <div id="noteModal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-5" onclick="if(event.target===this) closeNoteModal()">
+    <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <h2 id="noteModalTitle" class="text-base font-bold text-slate-900">Ghi chú lâm sàng mới</h2>
+        <button type="button" onclick="closeNoteModal()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Đóng"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <form id="noteForm" class="flex-1 space-y-4 overflow-y-auto p-5" onsubmit="saveNoteForm(event)">
+        <input type="hidden" id="noteId" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="sm:col-span-2">
+            <label for="noteTitle" class="mb-1 block text-xs font-semibold text-slate-700">Tiêu đề ghi chú *</label>
+            <input id="noteTitle" type="text" required placeholder="VD: Tiếp cận khó thở cấp" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+          </div>
+          <div>
+            <label for="noteTag" class="mb-1 block text-xs font-semibold text-slate-700">Chuyên khoa / Nhãn</label>
+            <input id="noteTag" type="text" placeholder="VD: Nội Hô hấp" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label for="noteContent" class="mb-1 block text-xs font-semibold text-slate-700">Nội dung kiến thức trực / lâm sàng *</label>
+          <textarea id="noteContent" rows="8" required placeholder="Ghi lại các bước tiếp cận, công thức, lời dặn của giảng viên..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm leading-relaxed focus:border-sky-400 focus:outline-none"></textarea>
+        </div>
+        <div class="flex items-center justify-between border-t border-slate-100 pt-4">
+          <button type="button" id="noteDeleteBtn" onclick="requestDeleteNote()" class="hidden items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Xóa</button>
+          <div class="ml-auto flex items-center gap-2">
+            <button type="button" onclick="closeNoteModal()" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+            <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Lưu ghi chú</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Rotation Settings -->
+  <div id="rotationModal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeRotationModal()">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Thiết lập đợt thực tập</h2>
+        <button type="button" onclick="closeRotationModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <form onsubmit="saveRotationForm(event)" class="space-y-3">
+        <div><label for="rotName" class="mb-1 block text-xs font-semibold text-slate-700">Tên đợt thực tập</label><input id="rotName" type="text" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+        <div><label for="rotShort" class="mb-1 block text-xs font-semibold text-slate-700">Tên viết tắt trên thanh tiêu đề</label><input id="rotShort" type="text" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label for="rotWeek" class="mb-1 block text-xs font-semibold text-slate-700">Tuần hiện tại</label><input id="rotWeek" type="number" min="1" max="52" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+          <div><label for="rotTotal" class="mb-1 block text-xs font-semibold text-slate-700">Tổng số tuần</label><input id="rotTotal" type="number" min="1" max="52" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeRotationModal()" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button type="submit" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Cập nhật</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Supabase Auth (Minimal Academic Login / Register / Google) -->
+  <div id="authModal" class="no-print fixed inset-0 z-[72] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeAuthModal()">
+    <div class="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Đồng bộ tài khoản đám mây</h2>
+          <p class="text-[11px] text-slate-500">Đăng nhập Supabase để đồng bộ Máy tính • iPad • Điện thoại</p>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+
+      <div class="mb-3 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
+        <button type="button" id="authTabLogin" onclick="switchAuthTab('login')" class="rounded-lg bg-white py-1.5 text-sky-700 shadow-xs">Đăng nhập</button>
+        <button type="button" id="authTabRegister" onclick="switchAuthTab('register')" class="rounded-lg py-1.5 text-slate-500">Đăng ký mới</button>
+      </div>
+
+      <form onsubmit="submitAuthForm(event)" class="space-y-3">
+        <div>
+          <label for="authEmail" class="mb-1 block text-xs font-semibold text-slate-700">Email</label>
+          <input id="authEmail" type="email" required placeholder="sinhvien@ykhoa.edu.vn" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="authPassword" class="mb-1 block text-xs font-semibold text-slate-700">Mật khẩu</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div id="authStatusMsg" class="hidden rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800"></div>
+        <button type="submit" id="authSubmitBtn" class="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">Đăng nhập</button>
+      </form>
+
+      <div class="my-3 flex items-center gap-2 text-[11px] text-slate-400">
+        <span class="h-px flex-1 bg-slate-200"></span><span>hoặc</span><span class="h-px flex-1 bg-slate-200"></span>
+      </div>
+
+      <button type="button" onclick="handleGoogleSignIn()" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+        <span>G</span><span>Đăng nhập bằng Google</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Canvas Patient-Name Redactor & WebP 1600px Compressor -->
+  <div id="clsRedactModal" class="no-print fixed inset-0 z-[82] hidden items-center justify-center bg-slate-900/75 p-3 backdrop-blur-xs sm:p-5">
+    <div class="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Che mờ tên / PID bệnh nhân &amp; Nén ảnh WebP</h3>
+          <p class="text-[11px] text-slate-500">Dùng chuột hoặc ngón tay quẹt đen lên vùng tên bệnh nhân trước khi lưu (tự nén WebP ≤ 1600px, xóa EXIF)</p>
+        </div>
+        <button type="button" onclick="cancelClsRedaction()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-slate-600">Cỡ bút đen:</span>
+          <input id="redactBrushSize" type="range" min="10" max="60" value="28" class="w-24 accent-slate-900" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetRedactCanvas()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-100">Vẽ lại</button>
+          <button type="button" onclick="confirmClsRedaction()" class="rounded-lg bg-sky-600 px-3.5 py-1 font-bold text-white hover:bg-sky-700">Lưu ảnh WebP</button>
+        </div>
+      </div>
+      <div class="flex flex-1 items-center justify-center overflow-auto bg-slate-900 p-3">
+        <canvas id="redactCanvas" class="max-h-[65vh] max-w-full cursor-crosshair touch-none rounded-lg shadow-lg"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Backup & Restore JSON -->
+  <div id="backupModal" class="no-print fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeBackupModal()">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Sao lưu &amp; Đồng bộ giữa các thiết bị</h2>
+        <button type="button" onclick="closeBackupModal()" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="h-5 w-5"></i></button>
+      </div>
+      <p class="mb-4 text-xs leading-relaxed text-slate-600">Xuất toàn bộ bệnh án, ảnh CLS, tệp riêng, ghi chú và thẻ ôn tập thành file <strong>.json</strong> để chuyển nhanh giữa máy tính, iPad và điện thoại.</p>
+      <div class="space-y-2.5">
+        <button type="button" onclick="exportBackupJson()" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700"><i data-lucide="download" class="h-4 w-4"></i>Tải file sao lưu (.json)</button>
+        <label class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-50"><i data-lucide="upload" class="h-4 w-4"></i>Nhập file sao lưu (.json)<input type="file" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)" /></label>
+        <button type="button" onclick="requestResetSampleData()" class="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"><i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Khôi phục dữ liệu mẫu ban đầu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Generic Confirmation -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Xác nhận</h3>
+      <p id="confirmMessage" class="mt-1.5 text-sm text-slate-600"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+        <button type="button" id="confirmOkBtn" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="globalSubTagsList"></datalist>
+  <datalist id="globalHospitalsList"></datalist>
+
+  
+  <script>window.__IS_RECORD_PAGE__ = true;</script>
+  <script src="./supabase-config.js"></script>
+  <script src="./auth.js"></script>
+  <script src="./sync.js"></script>
+  <script src="./cls-upload.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
