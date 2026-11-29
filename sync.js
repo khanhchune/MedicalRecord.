@@ -155,7 +155,6 @@
         setStatus("synced", "Sẵn sàng đồng bộ");
         return;
       }
-
       // Gộp dữ liệu đám mây vào state cục bộ (ưu tiên bản có updated_at mới hơn)
       if (cloudFolders.length > 0) {
         localState.folders = cloudFolders.map(function (f) {
