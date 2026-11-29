@@ -1,12 +1,12 @@
 // =========================================================================
-// SYNC.JS — Đồng bộ đa thiết bị Local-first với Supabase
+// SYNC.JS — Đồng bộ đa thiết bị Local-first tự động với Supabase
 // Bảng hỗ trợ: user_folders, medical_records, paraclinical_items, clinical_notes
 // =========================================================================
 
 (function () {
   var pushTimer = null;
   var isSyncing = false;
-  var migrationPrompted = false;
+  var hasInitialSynced = false;
 
   function setStatus(status, label) {
     if (typeof setSyncStatusUI === "function") setSyncStatusUI(status, label);
@@ -19,7 +19,7 @@
     return { sb: sb, user: user };
   }
 
-  // Đẩy toàn bộ dữ liệu hiện tại lên Supabase (dùng sau debounce 2 giây)
+  // Đẩy toàn bộ dữ liệu hiện tại lên Supabase (dùng sau debounce 2 giây hoặc lần đầu đăng nhập)
   async function pushAllToCloud() {
     var ctx = getClientAndUser();
     if (!ctx || !window.HTBA_App) {
@@ -35,33 +35,37 @@
       var uid = ctx.user.id;
       var nowIso = new Date().toISOString();
 
-      // 1. Đồng bộ user_folders
+      // 1. Đồng bộ user_folders & lập danh sách folder hợp lệ để tránh lỗi khóa ngoại
+      var validFolderIds = {};
       if (Array.isArray(st.folders) && st.folders.length > 0) {
         var folderRows = st.folders.map(function (f, idx) {
+          validFolderIds[f.id] = true;
           return {
-            id: f.id,
+            id: String(f.id),
             user_id: uid,
-            name: f.name,
+            name: f.name || "Tệp không tên",
             color: f.color || "#64748b",
             sort_order: idx,
             updated_at: nowIso
           };
         });
-        await ctx.sb.from("user_folders").upsert(folderRows, { onConflict: "id" });
+        var fRes = await ctx.sb.from("user_folders").upsert(folderRows, { onConflict: "id" });
+        if (fRes && fRes.error) throw fRes.error;
       }
 
       // 2. Đồng bộ medical_records & paraclinical_items
       if (Array.isArray(st.cases) && st.cases.length > 0) {
         var recordRows = st.cases.map(function (c) {
+          var safeFolderId = c.folderId && validFolderIds[c.folderId] ? String(c.folderId) : null;
           return {
-            id: c.id,
+            id: String(c.id),
             user_id: uid,
             patient_name: c.patient || "",
             specialty: c.specialty || "Nội khoa",
             template_subtype: c.templateSubtype || "NOI",
             status: c.status || "Đang hỏi bệnh",
-            folder_id: c.folderId || null,
-            sub_specialty_tags: c.subSpecialtyTags || [],
+            folder_id: safeFolderId,
+            sub_specialty_tags: Array.isArray(c.subSpecialtyTags) ? c.subSpecialtyTags : [],
             hospital_name: c.hospitalName || "",
             pinned: !!c.pinned,
             deleted_at: c.deletedAt ? nowIso : null,
@@ -69,30 +73,33 @@
             updated_at: c.updatedAtIso || nowIso
           };
         });
-        await ctx.sb.from("medical_records").upsert(recordRows, { onConflict: "id" });
+        var rRes = await ctx.sb.from("medical_records").upsert(recordRows, { onConflict: "id" });
+        if (rRes && rRes.error) throw rRes.error;
 
         // Đồng bộ bảng paraclinical_items cho từng bệnh án
         var clsRows = [];
         st.cases.forEach(function (c) {
           (c.paraclinicalItems || []).forEach(function (it, idx) {
+            if (!it || !it.id) return;
             clsRows.push({
-              id: it.id,
+              id: String(it.id),
               user_id: uid,
-              record_id: c.id,
+              record_id: String(c.id),
               clinical_group: it.clinicalGroup || "DIAGNOSTIC",
               modality: it.modality || "IMAGING",
               title: it.title || "",
               performed_at_text: it.performedAt || "",
               conclusion: it.conclusion || "",
-              lab_table_json: it.labRows || [],
-              image_paths: it.storagePaths || [],
+              lab_table_json: Array.isArray(it.labRows) ? it.labRows : [],
+              image_paths: Array.isArray(it.storagePaths) ? it.storagePaths : [],
               sort_order: idx,
               updated_at: nowIso
             });
           });
         });
         if (clsRows.length > 0) {
-          await ctx.sb.from("paraclinical_items").upsert(clsRows, { onConflict: "id" });
+          var cRes = await ctx.sb.from("paraclinical_items").upsert(clsRows, { onConflict: "id" });
+          if (cRes && cRes.error) throw cRes.error;
         }
       }
 
@@ -100,7 +107,7 @@
       if (Array.isArray(st.notes) && st.notes.length > 0) {
         var noteRows = st.notes.map(function (n) {
           return {
-            id: n.id,
+            id: String(n.id),
             user_id: uid,
             title: n.title || "",
             tag: n.tag || "",
@@ -108,25 +115,28 @@
             updated_at: nowIso
           };
         });
-        await ctx.sb.from("clinical_notes").upsert(noteRows, { onConflict: "id" });
+        var nRes = await ctx.sb.from("clinical_notes").upsert(noteRows, { onConflict: "id" });
+        if (nRes && nRes.error) throw nRes.error;
       }
 
       setStatus("synced", "Đã đồng bộ");
     } catch (err) {
+      console.error("[HTBA Sync Push Error]", err);
       setStatus("offline", "Lỗi đồng bộ");
     } finally {
       isSyncing = false;
     }
   }
 
-  // Kéo dữ liệu mới nhất từ Supabase về máy và gộp theo updated_at
+  // Kéo dữ liệu mới nhất từ Supabase về máy và tự động gộp theo updated_at (không hiện hộp thoại hỏi)
   async function pullFromCloud(isFirstLogin) {
     var ctx = getClientAndUser();
     if (!ctx || !window.HTBA_App) {
       setStatus("offline", "Ngoại tuyến");
       return;
     }
-    setStatus("saving", "Đang tải...");
+    if (isSyncing) return;
+    setStatus("saving", "Đang đồng bộ...");
 
     try {
       var uid = ctx.user.id;
@@ -142,19 +152,12 @@
 
       var localState = window.HTBA_App.getState();
 
-      // Lần đầu đăng nhập: nếu tài khoản đám mây đang trống nhưng máy có sẵn bệnh án cục bộ -> Hỏi người dùng
-      if (isFirstLogin && cloudRecords.length === 0 && localState.cases.length > 0 && !migrationPrompted) {
-        migrationPrompted = true;
-        if (typeof openConfirmModal === "function") {
-          openConfirmModal(
-            "Đồng bộ dữ liệu cục bộ lên tài khoản?",
-            "Phát hiện " + localState.cases.length + " bệnh án đang lưu trên trình duyệt này. Bạn có muốn đẩy toàn bộ lên tài khoản Supabase để dùng trên các thiết bị khác không?",
-            function () { pushAllToCloud(); }
-          );
-        }
-        setStatus("synced", "Sẵn sàng đồng bộ");
+      // Nếu đám mây đang trống mà máy có dữ liệu cục bộ -> tự động đẩy lên ngay, không hỏi lại
+      if (cloudRecords.length === 0 && (localState.cases.length > 0 || localState.notes.length > 0 || localState.folders.length > 0)) {
+        await pushAllToCloud();
         return;
       }
+
       // Gộp dữ liệu đám mây vào state cục bộ (ưu tiên bản có updated_at mới hơn)
       if (cloudFolders.length > 0) {
         localState.folders = cloudFolders.map(function (f) {
@@ -193,6 +196,7 @@
 
       setStatus("synced", "Đã đồng bộ");
     } catch (err) {
+      console.error("[HTBA Sync Pull Error]", err);
       setStatus("offline", "Ngoại tuyến");
     }
   }
@@ -211,6 +215,8 @@
   }
 
   function onUserSignedIn() {
+    if (hasInitialSynced) return;
+    hasInitialSynced = true;
     pullFromCloud(true);
   }
 
