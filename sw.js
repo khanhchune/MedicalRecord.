@@ -1,4 +1,4 @@
-const CACHE_NAME = 'he-thong-benh-an-v9';
+const CACHE_NAME = 'he-thong-benh-an-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
